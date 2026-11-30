@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Инвентаризация бара</title>
+  <meta name="description" content="Инвентаризация бара: подсчёт остатков с телефона, работает без интернета">
+  <meta name="theme-color" content="#6a2fb0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#110d18" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Инвентаризация">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== Экран: Пересчёт ===== -->
+  <main id="screen-count" class="screen active" aria-label="Пересчёт">
+    <header class="doc-head card" id="doc-head">
+      <div class="doc-title">
+        <h1>Инвентаризация <span class="heart" aria-hidden="true">💜</span></h1>
+        <span id="save-state" class="save-state" aria-live="polite"></span>
+      </div>
+      <div class="doc-fields">
+        <label class="fld fld-date"><span>На дату</span><input id="f-date" type="date"></label>
+        <label class="fld"><span>Склад</span><input id="f-warehouse" type="text" autocomplete="off"></label>
+        <label class="fld fld-wide"><span>ФИО</span><input id="f-author" type="text" autocomplete="name" placeholder="Кто считает"></label>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-text" id="progress-text">Заполнено 0 из 0</div>
+        <div class="progress" aria-hidden="true"><div class="progress-bar" id="progress-bar"></div></div>
+      </div>
+      <div class="doc-actions">
+        <button type="button" class="btn" id="btn-export-draft">Выгрузить…</button>
+        <button type="button" class="btn btn-primary" id="btn-finish">Завершить</button>
+      </div>
+    </header>
+
+    <div class="sticky-bar" id="sticky-bar">
+      <div class="search">
+        <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 015.6 11.2l4.6 4.6-1.4 1.4-4.6-4.6A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10z"/></svg>
+        <input id="search" type="search" placeholder="Поиск позиции" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Поиск позиции">
+        <button type="button" class="search-clear" id="search-clear" aria-label="Очистить поиск" hidden>✕</button>
+      </div>
+      <div class="chips" id="chips" role="toolbar" aria-label="Фильтры"></div>
+    </div>
+
+    <div id="count-empty" class="empty-state" hidden>
+      <p class="empty-title">Пересчёт завершён и сохранён в истории</p>
+      <p>Можно начать новый пересчёт.</p>
+      <button type="button" class="btn btn-primary btn-big" id="btn-new-count">Начать новый пересчёт</button>
+    </div>
+
+    <div id="count-list" class="count-list"></div>
+    <p id="no-results" class="no-results" hidden>Ничего не найдено</p>
+    <div class="list-footer" id="count-footer">
+      <button type="button" class="btn btn-big btn-dashed" id="btn-add-item">+ Добавить позицию</button>
+      <p class="borahae">보라해 💜 I purple you</p>
+    </div>
+  </main>
+
+  <!-- ===== Экран: Список позиций (шаблон) ===== -->
+  <main id="screen-items" class="screen" aria-label="Список позиций" hidden>
+    <header class="screen-head">
+      <h1>Список позиций</h1>
+      <p class="hint" id="tpl-stats"></p>
+      <p class="hint">Это общий список для всех будущих пересчётов. Скрытые позиции не попадают в пересчёт.</p>
+      <div class="search">
+        <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 015.6 11.2l4.6 4.6-1.4 1.4-4.6-4.6A7 7 0 1110 3zm0 2a5 5 0 100 10 5 5 0 000-10z"/></svg>
+        <input id="tpl-search" type="search" placeholder="Поиск в списке" autocomplete="off" spellcheck="false" aria-label="Поиск в списке позиций">
+      </div>
+      <button type="button" class="btn btn-primary btn-big" id="btn-tpl-add">+ Добавить позицию</button>
+    </header>
+    <div id="tpl-list" class="tpl-list"></div>
+  </main>
+
+  <!-- ===== Экран: История ===== -->
+  <main id="screen-history" class="screen" aria-label="История" hidden>
+    <header class="screen-head">
+      <h1>История пересчётов</h1>
+    </header>
+    <div id="history-list"></div>
+  </main>
+
+  <!-- ===== Экран: просмотр завершённого пересчёта ===== -->
+  <main id="screen-view" class="screen" aria-label="Просмотр пересчёта" hidden>
+    <header class="screen-head">
+      <button type="button" class="btn btn-ghost" id="btn-view-back">← Назад к истории</button>
+      <h1 id="view-title">Пересчёт</h1>
+      <p class="hint" id="view-meta"></p>
+      <div class="row-btns">
+        <button type="button" class="btn btn-primary" id="btn-view-export">Выгрузить…</button>
+      </div>
+    </header>
+    <div id="view-list" class="view-list"></div>
+  </main>
+
+  <!-- ===== Экран: Ещё (настройки, резервная копия) ===== -->
+  <main id="screen-more" class="screen" aria-label="Настройки" hidden>
+    <header class="screen-head"><h1>Настройки</h1></header>
+
+    <section class="card pad">
+      <h2>Реквизиты бланка</h2>
+      <label class="fld"><span>Организация</span><input id="s-org" type="text" autocomplete="off"></label>
+      <label class="fld"><span>Склад по умолчанию</span><input id="s-warehouse" type="text" autocomplete="off"></label>
+      <label class="fld"><span>ФИО по умолчанию</span><input id="s-author" type="text" autocomplete="name"></label>
+    </section>
+
+    <section class="card pad">
+      <h2>Резервная копия</h2>
+      <p class="hint">Один файл со всем: список позиций, текущий черновик и история. Сохраните его в Telegram «Избранное» или на почту.</p>
+      <div class="stack">
+        <button type="button" class="btn btn-big" id="btn-backup-share">Поделиться копией</button>
+        <button type="button" class="btn btn-big" id="btn-backup-download">Скачать копию (.json)</button>
+        <button type="button" class="btn btn-big" id="btn-backup-import">Загрузить из копии…</button>
+        <input type="file" id="backup-file" accept=".json,application/json" hidden>
+      </div>
+    </section>
+
+    <section class="card pad">
+      <h2>Список позиций</h2>
+      <div class="stack">
+        <button type="button" class="btn btn-big btn-danger-outline" id="btn-reset-template">Восстановить стартовый список</button>
+      </div>
+    </section>
+
+    <section class="card pad">
+      <h2>Облако (будет позже)</h2>
+      <p class="hint">Отправка пересчёта в Google Таблицу через Google Apps Script. Пока не работает — настройка на будущее.</p>
+      <label class="fld"><span>URL скрипта Google Apps Script</span><input id="s-sync-url" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
+    </section>
+
+    <section class="card pad">
+      <h2>О приложении</h2>
+      <p class="hint" id="about-info"></p>
+      <p class="hint"><a href="tests.html">Тесты калькулятора</a></p>
+    </section>
+  </main>
+
+  <!-- ===== Нижняя навигация ===== -->
+  <nav class="tabbar" aria-label="Разделы">
+    <button type="button" class="tab active" data-screen="count"><span class="tab-ico" aria-hidden="true">▦</span><span>Пересчёт</span></button>
+    <button type="button" class="tab" data-screen="items"><span class="tab-ico" aria-hidden="true">☰</span><span>Позиции</span></button>
+    <button type="button" class="tab" data-screen="history"><span class="tab-ico" aria-hidden="true">↺</span><span>История</span></button>
+    <button type="button" class="tab" data-screen="more"><span class="tab-ico" aria-hidden="true">⚙</span><span>Ещё</span></button>
+  </nav>
+
+  <!-- Панель операций калькулятора (переносится в строку с фокусом) -->
+  <div id="opsbar" class="opsbar" hidden>
+    <button type="button" data-op="+">+</button>
+    <button type="button" data-op="-">−</button>
+    <button type="button" data-op="*">×</button>
+    <button type="button" data-op="/">÷</button>
+    <button type="button" data-op="(">(</button>
+    <button type="button" data-op=")">)</button>
+    <button type="button" data-op="next" class="op-next">Далее ↓</button>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+</div>
+
+<script src="vendor/xlsx.mini.min.js" defer></script>
+<script src="items.js" defer></script>
+<script src="app.js" defer></script>
+</body>
+</html>

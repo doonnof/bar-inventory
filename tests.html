@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тесты калькулятора — Инвентаризация бара</title>
+<style>
+  body { font: 16px/1.4 -apple-system, Segoe UI, Roboto, sans-serif; margin: 16px; background: #fff; color: #111; }
+  @media (prefers-color-scheme: dark) { body { background: #111; color: #eee; } }
+  h1 { font-size: 20px; }
+  #summary { font-size: 20px; font-weight: 700; margin: 12px 0; }
+  .pass { color: #0a8a5a; } .fail { color: #d0182b; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border-bottom: 1px solid #8884; padding: 6px; text-align: left; font-size: 15px; }
+  code { font-size: 15px; }
+</style>
+</head>
+<body>
+<h1>Тесты калькулятора (parseExpr)</h1>
+<p><a href="./">← В приложение</a></p>
+<div id="summary">Запуск…</div>
+<table><thead><tr><th></th><th>Ввод</th><th>Ожидание</th><th>Получено</th></tr></thead><tbody id="out"></tbody></table>
+<script src="app.js"></script>
+<script>
+(function () {
+  const { parseExpr, formatNum, normalize, matchesQuery } = window.InvCalc;
+  const ok = (input, value) => ({ input, value });
+  const bad = (input) => ({ input, error: true });
+  const cases = [
+    ok('1,2+0,35', 1.55), ok('1.2+0.35', 1.55), ok('1,2+0,35+0,8', 2.35), ok('6*0,5', 3), ok('2-0,3', 1.7),
+    ok('10/4', 2.5), ok('(1+2)*3', 9), ok('2*(0,5+0,25)', 1.5), ok('((2))', 2), ok('-1+3', 2), ok('+5', 5),
+    ok('2*-1', -2), ok(' 1 , 5 '.replace(/ /g, ''), 1.5), ok(' 7 ', 7), ok('0', 0), ok('0,0', 0), ok('5.', 5), ok(',5', 0.5),
+    ok('0,1+0,2', 0.3), ok('3×2', 6), ok('3х2', 6), ok('9÷3', 3), ok('1 + 2 * 3', 7), ok('2−1', 1), ok('100', 100),
+    ok('1,333*3', 3.999), ok('', null), ok('   ', null),
+    bad('abc'), bad('1,2,3'), bad('1++'), bad('1+'), bad('(1+2'), bad('1+2)'), bad('1/0'), bad('2(3)'), bad('1 2'),
+    bad('*5'), bad('.'), bad('()'), bad('alert(1)'), bad('1e5'), bad('x'), bad('(' .repeat(60) + '1' + ')'.repeat(60)), bad('9'.repeat(10) + '+'.repeat(200))
+  ];
+  const out = document.getElementById('out');
+  let pass = 0, fail = 0;
+  function row(good, input, exp, got) {
+    const tr = document.createElement('tr');
+    [good ? '✓' : '✗', input, exp, got].forEach((t, i) => {
+      const td = document.createElement('td');
+      if (i === 0) td.className = good ? 'pass' : 'fail';
+      if (i === 1) { const c = document.createElement('code'); c.textContent = JSON.stringify(t); td.append(c); } else td.textContent = t;
+      tr.append(td);
+    });
+    out.append(tr);
+    good ? pass++ : fail++;
+  }
+  for (const c of cases) {
+    let r;
+    try { r = parseExpr(c.input); } catch (e) { r = { ok: false, error: 'ИСКЛЮЧЕНИЕ: ' + e.message, threw: true }; }
+    let good;
+    if (c.error) good = !r.ok && !r.threw && typeof r.error === 'string';
+    else good = r.ok && (c.value === null ? r.value === null : Math.abs(r.value - c.value) < 1e-9);
+    row(good, c.input, c.error ? 'ошибка' : String(c.value), r.ok ? String(r.value) : 'ошибка: ' + r.error);
+  }
+  // форматирование и поиск
+  const extra = [
+    ['formatNum(1.55)', formatNum(1.55), '1,55'], ['formatNum(2)', formatNum(2), '2'], ['formatNum(0.1+0.2)', formatNum(0.1 + 0.2), '0,3'],
+    ['formatNum(null)', formatNum(null), ''],
+    ['normalize("Пиво «Ёлка»")', normalize('Пиво «Ёлка»'), 'пиво елка'],
+    ['поиск "паул" в Пиво "Пауланер Вайссбир"', String(matchesQuery(normalize('Пиво "Пауланер Вайссбир"'), 'паул')), 'true'],
+    ['поиск "ПАУЛ хелл"', String(matchesQuery(normalize('Пиво "Пауланер Мюнхнер Хелл"'), 'ПАУЛ хелл')), 'true'],
+    ['поиск "мед" ≠ "Мевер"', String(matchesQuery(normalize('Мевер б/газа 0,5'), 'мед')), 'false'],
+    ['поиск "черри" в «ШЕРИ ЧЕРРИ»', String(matchesQuery(normalize('Пиво Кеникс Вишня «ШЕРИ ЧЕРРИ»'), '"черри')), 'true']
+  ];
+  for (const [name, got, exp] of extra) row(got === exp, name, exp, got);
+  const s = document.getElementById('summary');
+  s.textContent = (fail ? '✗ Провалено: ' + fail + ' · ' : '✓ Все тесты пройдены · ') + 'успешно: ' + pass + ' из ' + (pass + fail);
+  s.className = fail ? 'fail' : 'pass';
+  window.TEST_RESULT = { pass, fail };
+})();
+</script>
+</body>
+</html>
